@@ -52,3 +52,4 @@ export class Message {
 
 export type MessageDocument = HydratedDocument<Message>;
 export const MessageSchema = SchemaFactory.createForClass(Message);
+MessageSchema.index({ receiverId: 1, senderId: 1, status: 1, deleted: 1, });
