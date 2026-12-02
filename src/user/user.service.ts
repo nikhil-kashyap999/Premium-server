@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { CreateUserDto } from './DTO/CreateUser.Dto';
 import { User, UserDocument, UserRole } from './schemas/user.schema';
@@ -21,17 +21,19 @@ import {
 } from 'src/websocket/schema/conversations.schema';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getConversationId } from 'src/utils/getConversationid';
+import { Message, MessageDocument, StatusType } from 'src/websocket/schema/message.schema';
 
 @Injectable()
 export class UserService {
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(ChatRequest.name)
-    private chatRequestModel: Model<ChatRequestDocument>,
-    @InjectModel(Contacts.name) private contactModel: Model<ContactDocument>,
+    private readonly chatRequestModel: Model<ChatRequestDocument>,
+    @InjectModel(Contacts.name) private readonly contactModel: Model<ContactDocument>,
     @InjectModel(Conversation.name)
-    private convoModel: Model<ConversationDocument>,
-    private eventEmitter: EventEmitter2,
+    private readonly convoModel: Model<ConversationDocument>,
+    private readonly eventEmitter: EventEmitter2,
+    @InjectModel(Message.name) private readonly messageModel: Model<MessageDocument>,
   ) { }
 
   // ------------------------------------------ Register new user ---------------------------------
@@ -291,12 +293,54 @@ export class UserService {
     return true;
   }
   // ------------------------------------------ Get user contacts ---------------------------------
+  // async getContacts(userId: string) {
+  //   const contacts = await this.contactModel
+  //     .find({ userId })
+  //     .select('contactUserId')
+  //     .populate('contactUserId', 'username email avatarUrl isActive');
+
+  //   const c = contacts.map((c) => c.contactUserId);
+  //   const unreadCount = await this.messageModel.countDocuments({
+  //     senderId: c[0]._id,
+  //     receiverId: userId,
+  //     status: { $ne: StatusType.Seen },
+  //   });
+  //   console.log("UnreadMessages : ", unreadCount);
+  //   return contacts.map((c) => c.contactUserId);
+  // }
+
   async getContacts(userId: string) {
-    const contacts = await this.contactModel
-      .find({ userId })
-      .select('contactUserId')
-      .populate('contactUserId', 'username email avatarUrl isActive');
-    return contacts.map((c) => c.contactUserId);
+    const userObjectId = new Types.ObjectId(userId);
+
+    const [contacts, unreadCounts] = await Promise.all([
+      this.contactModel
+        .find({ userId: userObjectId })
+        .select('contactUserId')
+        .populate('contactUserId', 'username email avatarUrl isActive')
+        .lean(),
+
+      this.messageModel.aggregate([
+        {
+          $match: {
+            receiverId: userObjectId,
+            status: { $in: [StatusType.Sent, StatusType.Delivered] },
+            deleted: false,
+          },
+        },
+        { $group: { _id: '$senderId', count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const unreadMap = new Map<string, number>(
+      unreadCounts.map((u) => [u._id.toString(), u.count]),
+    );
+
+    return contacts
+      .filter((c) => c.contactUserId) // deleted user ka populate null aa sakta hai
+      .map((c: any) => ({
+        ...c.contactUserId,
+        unreadCount: unreadMap.get(c.contactUserId._id.toString()) ?? 0,
+      }));
   }
   async getContactsIds(userId: string): Promise<string[] | null> {
     try {

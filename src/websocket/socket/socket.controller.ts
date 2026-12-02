@@ -31,6 +31,6 @@ export class SocketController {
         @Query() dto: MessageHistoryDto,
     ) {
         const safeLimit = Math.min(Math.max(Number(dto.limit) || 50, 1), 100);
-        return this.messageService.getMessagesAfter(dto.conversationId, req.user.id || req.user.userId, safeLimit, dto.before);
+        return this.messageService.getMessagesAfter(dto.conversationId, req.user.id || req.user.userId, safeLimit, dto.after);
     }
 }

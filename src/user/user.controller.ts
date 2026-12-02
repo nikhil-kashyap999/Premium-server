@@ -103,7 +103,7 @@ export class UserController {
     const res = await this.userService.getContacts(userid);
     return {
       statusCode: HttpStatus.OK,
-      message: 'Ok contacts',
+      message: 'Contacts returned successfully',
       res,
     };
   }
@@ -122,7 +122,7 @@ export class UserController {
   }
 
   @Get('test')
-  @UseGuards(JwtAuthGuard)
+  // @UseGuards(JwtAuthGuard)
   test(@Req() req) {
     const userid = req?.user?.userId;
     return {

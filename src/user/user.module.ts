@@ -10,6 +10,7 @@ import {
   Conversation,
   ConversationSchema,
 } from 'src/websocket/schema/conversations.schema';
+import { Message, MessageSchema } from 'src/websocket/schema/message.schema';
 
 @Module({
   imports: [
@@ -19,10 +20,11 @@ import {
       { name: Contacts.name, schema: ContactSchema },
       { name: ChatRequest.name, schema: ChatRequestSchema },
       { name: Conversation.name, schema: ConversationSchema },
+      { name: Message.name, schema: MessageSchema },
     ]),
   ],
   controllers: [UserController],
   providers: [UserService],
   exports: [UserService],
 })
-export class UserModule {}
+export class UserModule { }
