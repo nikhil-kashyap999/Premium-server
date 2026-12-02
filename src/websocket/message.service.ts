@@ -135,6 +135,9 @@ export class MessageService {
     limit = 50,
     after?: string, // client ke paas jo latest synced message hai uska messageId
   ) {
+
+    console.log("directkey : ", directKey);
+    console.log("after : ", after);
     const conversation = await this.convoModal
       .findOne({ directKey, participants: new Types.ObjectId(userId) })
       .select('_id')
@@ -153,6 +156,7 @@ export class MessageService {
         .select('_id createdAt')
         .lean();
 
+      console.log("cursor : ", cursor);
       if (!cursor) {
         // cursor server par nahi mila: client ko batao ki full reload kare
         throw new BadRequestException('Cursor message not found');
